@@ -1,0 +1,31 @@
+# Forgejo Runner 13.2.1 — jobs get NO Docker daemon.
+# DinD (service "docker") is used only by the runner to spawn job containers.
+
+log:
+  level: info
+
+runner:
+  file: .runner
+  capacity: 1
+  # Labels: job images; no nested Docker inside jobs.
+  labels:
+    - "ubuntu-latest:docker://node:24-bookworm"
+    - "docker:docker://ghcr.io/catthehacker/ubuntu:act-22.04"
+  timeout: 2h
+
+cache:
+  enabled: true
+  dir: ""
+
+container:
+  # "-" = do not mount Docker into job/service/step containers
+  docker_host: "-"
+  privileged: false
+  network: ""
+  valid_volumes: []
+  # Cap jobs so they cannot OOM Filori/eMiseo on the shared host
+  options: "--memory=1536m --cpus=1.5 --pids-limit=512"
+  force_pull: false
+
+host:
+  workdir_parent: ""

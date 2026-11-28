@@ -1,0 +1,122 @@
+# Forgejo 17.0.2-rootless + DinD runner on shared Hostinger Coolify VPS.
+# Install: /opt/forge — HTTP 127.0.0.1:7300, git SSH host :2222.
+# Jobs do NOT get a Docker daemon (runner-config container.docker_host: "-").
+
+name: forge
+
+networks:
+  forge:
+    driver: bridge
+
+volumes:
+  dind_certs:
+  dind_lib:
+  runner_data:
+
+services:
+  forgejo:
+    image: codeberg.org/forgejo/forgejo:17.0.2-rootless
+    user: "1000:1000"
+    restart: unless-stopped
+    environment:
+      USER_UID: "1000"
+      USER_GID: "1000"
+      FORGEJO__database__DB_TYPE: sqlite3
+      FORGEJO__server__DOMAIN: forge.vimlesai.io
+      FORGEJO__server__ROOT_URL: https://forge.vimlesai.io/
+      FORGEJO__server__HTTP_PORT: "3000"
+      FORGEJO__server__PROTOCOL: http
+      FORGEJO__server__DISABLE_SSH: "false"
+      FORGEJO__server__START_SSH_SERVER: "true"
+      FORGEJO__server__SSH_PORT: "2222"
+      FORGEJO__server__SSH_LISTEN_PORT: "2222"
+      FORGEJO__service__DISABLE_REGISTRATION: "true"
+      FORGEJO__service__REQUIRE_SIGNIN_VIEW: "true"
+      FORGEJO__service__ENABLE_NOTIFY_MAIL: "false"
+      FORGEJO__openid__ENABLE_OPENID_SIGNIN: "false"
+      FORGEJO__openid__ENABLE_OPENID_SIGNUP: "false"
+      FORGEJO__security__INSTALL_LOCK: "true"
+      FORGEJO__security__MIN_PASSWORD_LENGTH: "12"
+      FORGEJO__security__PASSWORD_COMPLEXITY: lower,upper,digit,spec
+      FORGEJO__security__GLOBAL_TWO_FACTOR_REQUIREMENT: all
+      FORGEJO__security__LOGIN_REMEMBER_DAYS: "7"
+      FORGEJO__security__DISABLE_QUERY_AUTH_TOKEN: "true"
+      FORGEJO__security__ENABLE_REVERSE_PROXY_AUTHENTICATION: "false"
+      FORGEJO__security__REVERSE_PROXY_LIMIT: "1"
+      FORGEJO__security__REVERSE_PROXY_TRUSTED_PROXIES: 127.0.0.0/8,::1/128
+      FORGEJO__repository__MAX_CREATION_LIMIT: "0"
+      FORGEJO__repository__FORCE_PRIVATE: "true"
+      FORGEJO__repository__DEFAULT_PRIVATE: private
+      FORGEJO__repository__ALLOW_FORK_WITHOUT_MAXIMUM_LIMIT: "false"
+      FORGEJO__repository__ENABLE_PUSH_CREATE_USER: "false"
+      FORGEJO__repository__ENABLE_PUSH_CREATE_ORG: "false"
+      FORGEJO__admin__DISABLE_REGULAR_ORG_CREATION: "true"
+      FORGEJO__webhook__ALLOWED_HOST_LIST: external
+      FORGEJO__migrations__ALLOW_LOCALNETWORKS: "false"
+      FORGEJO__actions__ENABLED: "true"
+      FORGEJO__actions__DEFAULT_ACTIONS_URL: https://data.forgejo.org
+      FORGEJO__packages__ENABLED: "true"
+      FORGEJO__ui__DEFAULT_THEME: github-auto
+      FORGEJO__ui__THEMES: github-auto,github-light,github-dark,github-soft-dark
+      FORGEJO__log__MODE: console
+      # SECRET_KEY / INTERNAL_TOKEN: set in .env (never commit)
+      FORGEJO__security__SECRET_KEY: ${FORGEJO_SECRET_KEY}
+      FORGEJO__security__INTERNAL_TOKEN: ${FORGEJO_INTERNAL_TOKEN}
+    volumes:
+      - ../data:/var/lib/gitea
+      - /etc/localtime:/etc/localtime:ro
+    ports:
+      - "127.0.0.1:7300:3000"
+      - "2222:2222"
+    networks:
+      - forge
+    mem_limit: 512m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  # Must be named "docker" so DinD TLS cert CN matches.
+  docker:
+    image: docker:29-dind
+    privileged: true
+    restart: unless-stopped
+    environment:
+      DOCKER_TLS_CERTDIR: /certs
+    volumes:
+      - dind_certs:/certs
+      - dind_lib:/var/lib/docker
+    networks:
+      - forge
+    mem_limit: 3g
+    cpus: 2.0
+    healthcheck:
+      test: ["CMD", "docker", "info"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+  runner:
+    image: code.forgejo.org/forgejo/runner:13.2.1
+    restart: unless-stopped
+    depends_on:
+      docker:
+        condition: service_healthy
+    environment:
+      DOCKER_HOST: tcp://docker:2376
+      DOCKER_TLS_VERIFY: "1"
+      DOCKER_CERT_PATH: /certs/client
+    volumes:
+      - dind_certs:/certs:ro
+      - runner_data:/data
+      - ./runner-config.yaml:/data/config.yaml:ro
+    working_dir: /data
+    command: ["forgejo-runner", "daemon", "--config", "/data/config.yaml"]
+    networks:
+      - forge
+    mem_limit: 512m
+    cpus: 0.5

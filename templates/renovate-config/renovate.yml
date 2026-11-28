@@ -1,0 +1,27 @@
+# Place in renovate-config as .forgejo/workflows/renovate.yml
+# Job has no Docker socket — run Renovate as the job container image.
+name: Renovate
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  renovate:
+    runs-on: ubuntu-latest
+    container:
+      # Prefer digest pin when promoting to production
+      image: renovate/renovate:39
+    steps:
+      - name: Checkout config
+        uses: https://data.forgejo.org/actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Renovate
+        env:
+          RENOVATE_TOKEN: ${{ secrets.RENOVATE_TOKEN }}
+          GITHUB_COM_TOKEN: ${{ secrets.TOKEN_GITHUB }}
+          RENOVATE_CONFIG_FILE: config.js
+          LOG_LEVEL: info
+        run: renovate

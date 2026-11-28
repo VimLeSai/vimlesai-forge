@@ -1,0 +1,30 @@
+# Coolify Traefik dynamic config for forge.vimlesai.io
+# Install on the VPS as:
+#   /data/coolify/proxy/dynamic/forge.yaml
+# Do not edit Coolify's generated coolify.yaml.
+#
+# Prerequisites (same Hostinger KVM as Filori/eMiseo):
+# - coolify-proxy Traefik with network_mode: host
+# - Forgejo bound to 127.0.0.1:7300
+# - DNS A + AAAA grey-cloud for forge.vimlesai.io
+
+http:
+  routers:
+    forge-http:
+      entryPoints:
+        - http
+      rule: Host(`forge.vimlesai.io`)
+      service: forge-app
+    forge-https:
+      entryPoints:
+        - https
+      rule: Host(`forge.vimlesai.io`)
+      service: forge-app
+      tls:
+        certResolver: letsencrypt
+
+  services:
+    forge-app:
+      loadBalancer:
+        servers:
+          - url: http://127.0.0.1:7300

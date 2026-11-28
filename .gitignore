@@ -1,0 +1,7 @@
+compose/.env
+data/
+*.tar.gz
+.DS_Store
+*.pem
+*.key
+.runner

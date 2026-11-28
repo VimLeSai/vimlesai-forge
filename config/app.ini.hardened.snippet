@@ -1,0 +1,69 @@
+; Hardened Forgejo settings for forge.vimlesai.io
+; Prefer compose environment FORGEJO__* vars (see compose/compose.yaml).
+; This file documents the lock for operators; copy values into custom/conf/app.ini
+; only if you manage config outside Compose env.
+
+[server]
+DOMAIN = forge.vimlesai.io
+ROOT_URL = https://forge.vimlesai.io/
+HTTP_PORT = 3000
+PROTOCOL = http
+DISABLE_SSH = false
+START_SSH_SERVER = true
+SSH_PORT = 2222
+SSH_LISTEN_PORT = 2222
+
+[service]
+DISABLE_REGISTRATION = true
+REQUIRE_SIGNIN_VIEW = true
+ENABLE_NOTIFY_MAIL = false
+
+[openid]
+ENABLE_OPENID_SIGNIN = false
+ENABLE_OPENID_SIGNUP = false
+
+[security]
+INSTALL_LOCK = true
+MIN_PASSWORD_LENGTH = 12
+PASSWORD_COMPLEXITY = lower,upper,digit,spec
+GLOBAL_TWO_FACTOR_REQUIREMENT = all
+LOGIN_REMEMBER_DAYS = 7
+DISABLE_QUERY_AUTH_TOKEN = true
+ENABLE_REVERSE_PROXY_AUTHENTICATION = false
+REVERSE_PROXY_LIMIT = 1
+REVERSE_PROXY_TRUSTED_PROXIES = 127.0.0.0/8,::1/128
+; SECRET_KEY and INTERNAL_TOKEN must be set (vault / .env). Losing SECRET_KEY
+; makes 2FA and Actions secrets undecryptable.
+
+[repository]
+MAX_CREATION_LIMIT = 0
+FORCE_PRIVATE = true
+DEFAULT_PRIVATE = private
+ALLOW_FORK_WITHOUT_MAXIMUM_LIMIT = false
+ENABLE_PUSH_CREATE_USER = false
+ENABLE_PUSH_CREATE_ORG = false
+
+[admin]
+DISABLE_REGULAR_ORG_CREATION = true
+
+[webhook]
+ALLOWED_HOST_LIST = external
+; If Coolify webhook is refused as private IP, add Coolify hostname only — never *
+
+[migrations]
+ALLOW_LOCALNETWORKS = false
+
+[actions]
+ENABLED = true
+DEFAULT_ACTIONS_URL = https://data.forgejo.org
+
+[packages]
+ENABLED = true
+
+[ui]
+DEFAULT_THEME = github-auto
+THEMES = github-auto,github-light,github-dark,github-soft-dark
+
+[log]
+MODE = console
+; Optional: LOG_RETENTION_DAYS = 30 if file logging is enabled

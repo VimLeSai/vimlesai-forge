@@ -1,0 +1,25 @@
+# Sample .forgejo/workflows/hello.yml — prove runner works
+name: Hello
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  hello:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Prove no host Docker
+        run: |
+          set -euo pipefail
+          echo "hello from forge runner"
+          if command -v docker >/dev/null 2>&1; then
+            docker info 2>&1 | head -5 || true
+            # Must fail to talk to host / DinD (docker_host: "-")
+            if docker ps 2>/dev/null | grep -qi filori; then
+              echo "FAIL: can see host Filori containers" >&2
+              exit 1
+            fi
+          else
+            echo "docker CLI absent in job image — OK"
+          fi
