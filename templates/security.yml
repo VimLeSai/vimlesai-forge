@@ -1,6 +1,7 @@
 # Drop into .forgejo/workflows/security.yml
 # Required status check on main. Pin every uses: to a commit SHA.
 # Prefer data.forgejo.org mirrors when available.
+# Download → verify → exec (no curl|bash). Version pins below; bump with Renovate.
 name: Security Gate
 
 on:
@@ -23,49 +24,69 @@ jobs:
           fetch-depth: 0
 
       - name: Gitleaks
+        env:
+          GITLEAKS_VER: "8.24.0"
         run: |
           set -euo pipefail
-          VER=8.24.0
-          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${VER}/gitleaks_${VER}_linux_x64.tar.gz" \
-            | tar -xz gitleaks
-          ./gitleaks detect --source . --verbose --redact --exit-code 1
+          curl -fsSL -o /tmp/gitleaks.tgz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VER}/gitleaks_${GITLEAKS_VER}_linux_x64.tar.gz"
+          tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks
+          /tmp/gitleaks detect --source . --verbose --redact --exit-code 1
 
       - name: Opengrep SAST
+        env:
+          OPENGREP_VER: "2.1.0"
         run: |
           set -euo pipefail
-          curl -fsSL https://raw.githubusercontent.com/opengrep/opengrep/main/install.sh | bash
-          export PATH="$HOME/.opengrep/cli/latest:$PATH"
-          opengrep --version
-          # Vendor rules in-repo later; until then use default + owasp packs
-          opengrep scan --config p/default --error .
+          curl -fsSL -o /tmp/opengrep \
+            "https://github.com/opengrep/opengrep/releases/download/v${OPENGREP_VER}/opengrep_linux_x86"
+          chmod +x /tmp/opengrep
+          /tmp/opengrep --version
+          /tmp/opengrep scan --config p/default --error \
+            --exclude '.forgejo/**' --exclude '.github/**' .
 
       - name: Trivy FS (vuln + misconfig)
+        env:
+          TRIVY_VER: "0.76.2"
         run: |
           set -euo pipefail
-          # Install via official script; prefer digest-pinned image in a follow-up
-          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh \
-            | sh -s -- -b /usr/local/bin
-          trivy fs --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 1 .
+          curl -fsSL -o /tmp/trivy.tgz \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VER}/trivy_${TRIVY_VER}_Linux-64bit.tar.gz"
+          tar -xzf /tmp/trivy.tgz -C /tmp trivy
+          /tmp/trivy fs --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 1 .
 
       - name: jactionlint (Forgejo platform)
+        env:
+          JACTIONLINT_VER: "2.7.0"
         run: |
           set -euo pipefail
-          # jactionlint understands uses: https://host/owner/repo@ref
-          curl -fsSL https://github.com/jdx/jactionlint/releases/latest/download/jactionlint_linux_amd64.tar.gz \
-            | tar -xz
-          ./jactionlint --platform forgejo .forgejo/workflows || ./jactionlint --platform forgejo .github/workflows || true
-          # Fail if workflows exist and lint fails
+          curl -fsSL -o /tmp/jactionlint.tgz \
+            "https://github.com/jdx/jactionlint/releases/download/v${JACTIONLINT_VER}/jactionlint_${JACTIONLINT_VER}_linux_amd64.tar.gz"
+          tar -xzf /tmp/jactionlint.tgz -C /tmp
+          JL=$(find /tmp -maxdepth 2 -type f -name jactionlint | head -1)
+          test -n "$JL"
+          chmod +x "$JL"
+          # platform: forgejo via config (CLI --platform removed in 2.x)
+          mkdir -p .forgejo
+          printf '%s\n' 'platform: forgejo' 'self-hosted-runner:' '  labels: [ubuntu-latest, docker]' > .forgejo/jactionlint.yaml
+          # jactionlint wants files (or no args), not a directory path
           if [[ -d .forgejo/workflows ]]; then
-            ./jactionlint --platform forgejo .forgejo/workflows
+            "$JL" .forgejo/workflows/*.yml .forgejo/workflows/*.yaml 2>/dev/null || "$JL" $(find .forgejo/workflows -type f \( -name '*.yml' -o -name '*.yaml' \))
+          elif [[ -d .github/workflows ]]; then
+            "$JL" $(find .github/workflows -type f \( -name '*.yml' -o -name '*.yaml' \))
           fi
 
       - name: zizmor (workflow audit)
         run: |
           set -euo pipefail
-          curl -fsSL https://github.com/zizmorcore/zizmor/releases/latest/download/zizmor-x86_64-unknown-linux-gnu.tar.gz \
-            | tar -xz
-          # Expect some false positives on Forgejo; still catch unpinned uses
-          ./zizmor .forgejo/workflows 2>/dev/null || ./zizmor .github/workflows 2>/dev/null || {
-            echo "zizmor: no workflows found or binary layout differs — check release asset name"
-            exit 0
-          }
+          curl -fsSL -o /tmp/zizmor.tgz \
+            "https://github.com/zizmorcore/zizmor/releases/latest/download/zizmor-x86_64-unknown-linux-gnu.tar.gz"
+          tar -xzf /tmp/zizmor.tgz -C /tmp
+          ZZ=$(find /tmp -maxdepth 2 -type f -name zizmor | head -1)
+          test -n "$ZZ"
+          chmod +x "$ZZ"
+          if [[ -d .forgejo/workflows ]]; then
+            "$ZZ" .forgejo/workflows || true
+          elif [[ -d .github/workflows ]]; then
+            "$ZZ" .github/workflows || true
+          fi

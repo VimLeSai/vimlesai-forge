@@ -1,5 +1,9 @@
 # Forgejo Runner 13.2.1 — jobs get NO Docker daemon.
 # DinD (service "docker") is used only by the runner to spawn job containers.
+#
+# Registration (preferred): scripts/register-runner.sh writes /data/.runner
+# (uuid + token from forgejo-cli actions register --scope <user>).
+# Newer style: put the same uuid/token under server.connections (0600 file).
 
 log:
   level: info
@@ -7,7 +11,7 @@ log:
 runner:
   file: .runner
   capacity: 1
-  # Labels: job images; no nested Docker inside jobs.
+  # Labels used when .runner registration is active
   labels:
     - "ubuntu-latest:docker://node:24-bookworm"
     - "docker:docker://ghcr.io/catthehacker/ubuntu:act-22.04"
@@ -29,3 +33,13 @@ container:
 
 host:
   workdir_parent: ""
+
+# server:
+#   connections:
+#     forge:
+#       url: https://forge.vimlesai.io
+#       uuid: <from forgejo-cli actions register>
+#       token: <40-char hex secret>
+#       labels:
+#         - "ubuntu-latest:docker://node:24-bookworm"
+#         - "docker:docker://ghcr.io/catthehacker/ubuntu:act-22.04"

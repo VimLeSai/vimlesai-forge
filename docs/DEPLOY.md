@@ -30,9 +30,12 @@ docker compose --env-file .env exec forgejo \
 1. Open `https://forge.vimlesai.io` — LE cert via Traefik.
 2. Sign in → Settings → Security → enroll **TOTP** and **WebAuthn**. Store recovery codes offline with `SECRET_KEY` backup.
 3. `/opt/forge/scripts/install-theme.sh`
-4. Register a **user-scoped** Actions runner (Site Admin or user Settings → Actions → Runners): copy uuid + token into `/opt/forge/compose` runner data `.runner` / `server.connections` per Runner 13 docs. Then:
+4. Register a **user-scoped** Actions runner (offline secret + `forgejo-cli`):
 
 ```bash
+# on VPS
+/opt/forge/scripts/register-runner.sh forgeadmin main-runner
+# or manually: generate-secret → actions register --scope USER → create-runner-file / server.connections
 cd /opt/forge/compose
 docker compose --env-file .env up -d docker runner
 ```
