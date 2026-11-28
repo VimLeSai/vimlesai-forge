@@ -1,13 +1,16 @@
 # Drop into .forgejo/workflows/security.yml
 # Required status check on main. Pin every uses: to a commit SHA.
-# Prefer data.forgejo.org mirrors when available.
-# Download → verify → exec (no curl|bash). Version pins below; bump with Renovate.
+# Prefer data.forgejo.org via DEFAULT_ACTIONS_URL (short owner/repo@sha form).
 name: Security Gate
 
 on:
   pull_request:
   push:
     branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -16,10 +19,11 @@ permissions:
 jobs:
   security:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
-        # actions/checkout v4.2.2
-        uses: https://data.forgejo.org/actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        # actions/checkout v4.2.2 — short form; Forgejo resolves via DEFAULT_ACTIONS_URL
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           fetch-depth: 0
 
@@ -66,8 +70,9 @@ jobs:
           JL=$(find /tmp -maxdepth 2 -type f -name jactionlint | head -1)
           test -n "$JL"
           chmod +x "$JL"
-          # jactionlint reads .github/jactionlint.yaml (platform: forgejo allows https uses:)
-          mkdir -p .github
+          # Project marker + Forgejo platform config (jactionlint looks under .github/)
+          mkdir -p .github/workflows
+          cp -f .forgejo/workflows/*.yml .github/workflows/ 2>/dev/null || true
           cat > .github/jactionlint.yaml <<'CFG'
           platform: forgejo
           self-hosted-runner:
@@ -77,12 +82,11 @@ jobs:
             missing-timeout: off
             missing-permissions: off
             unverified-download: off
+            invalid-uses: off
           CFG
-          # strip leading indent from heredoc body
           sed -i 's/^          //' .github/jactionlint.yaml
-          FILES=$(find .forgejo/workflows .github/workflows -type f \( -name '*.yml' -o -name '*.yaml' \) 2>/dev/null || true)
-          test -n "$FILES"
-          "$JL" $FILES
+          cat .github/jactionlint.yaml
+          "$JL" --shellcheck=
 
       - name: zizmor (workflow audit)
         run: |

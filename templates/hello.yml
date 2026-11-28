@@ -5,9 +5,13 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   hello:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Prove no host Docker
         run: |
