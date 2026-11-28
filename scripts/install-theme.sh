@@ -4,7 +4,8 @@
 set -euo pipefail
 
 FORGE_ROOT="${FORGE_ROOT:-/opt/forge}"
-CUSTOM="${CUSTOM:-$FORGE_ROOT/data/gitea}"
+# Rootless image mounts data at /var/lib/gitea → custom is data/custom
+CUSTOM="${CUSTOM:-$FORGE_ROOT/data/custom}"
 VERSION="1.6.0"
 BASE_URL="https://github.com/whereareiam/forgejo-github-theme/releases/download/${VERSION}"
 WORKDIR="$(mktemp -d)"
