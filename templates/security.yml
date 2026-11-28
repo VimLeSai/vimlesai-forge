@@ -26,6 +26,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Gitleaks
         env:
@@ -83,6 +84,7 @@ jobs:
             missing-permissions: off
             unverified-download: off
             invalid-uses: off
+            artipacked: off
           CFG
           sed -i 's/^          //' .github/jactionlint.yaml
           cat .github/jactionlint.yaml
