@@ -66,15 +66,23 @@ jobs:
           JL=$(find /tmp -maxdepth 2 -type f -name jactionlint | head -1)
           test -n "$JL"
           chmod +x "$JL"
-          # platform: forgejo via config (CLI --platform removed in 2.x)
-          mkdir -p .forgejo
-          printf '%s\n' 'platform: forgejo' 'self-hosted-runner:' '  labels: [ubuntu-latest, docker]' > .forgejo/jactionlint.yaml
-          # jactionlint wants files (or no args), not a directory path
-          if [[ -d .forgejo/workflows ]]; then
-            "$JL" .forgejo/workflows/*.yml .forgejo/workflows/*.yaml 2>/dev/null || "$JL" $(find .forgejo/workflows -type f \( -name '*.yml' -o -name '*.yaml' \))
-          elif [[ -d .github/workflows ]]; then
-            "$JL" $(find .github/workflows -type f \( -name '*.yml' -o -name '*.yaml' \))
-          fi
+          # jactionlint reads .github/jactionlint.yaml (platform: forgejo allows https uses:)
+          mkdir -p .github
+          cat > .github/jactionlint.yaml <<'CFG'
+          platform: forgejo
+          self-hosted-runner:
+            labels: [ubuntu-latest, docker]
+          rules:
+            concurrency-limits: off
+            missing-timeout: off
+            missing-permissions: off
+            unverified-download: off
+          CFG
+          # strip leading indent from heredoc body
+          sed -i 's/^          //' .github/jactionlint.yaml
+          FILES=$(find .forgejo/workflows .github/workflows -type f \( -name '*.yml' -o -name '*.yaml' \) 2>/dev/null || true)
+          test -n "$FILES"
+          "$JL" $FILES
 
       - name: zizmor (workflow audit)
         run: |

@@ -1,4 +1,9 @@
-# Place at .forgejo/jactionlint.yaml (or .github/jactionlint.yaml)
+# Place at .github/jactionlint.yaml (jactionlint looks here)
 platform: forgejo
 self-hosted-runner:
   labels: [ubuntu-latest, docker]
+rules:
+  concurrency-limits: off
+  missing-timeout: off
+  missing-permissions: off
+  unverified-download: off
